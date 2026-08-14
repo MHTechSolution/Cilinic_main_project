@@ -1,0 +1,1 @@
+import{u as e}from"./client-C01c1Q_U.js";import{a as t,i as n}from"./index-DYCI_QRv.js";var r=e();function i(){return(0,r.jsx)(t,{to:n(e=>e.authenticated)?`/dashboard`:`/login`})}export{i as component};

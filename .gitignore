@@ -1,0 +1,32 @@
+# Hoisted by npm workspaces
+node_modules/
+
+# Build outputs
+frontend/dist/
+frontend/.output/
+frontend/.output-electron/
+frontend/.vinxi/
+frontend/.wrangler/
+backend/dist/
+electron/dist/
+electron/.backend-deploy/
+release/
+
+# Electron packaging
+*.dmg
+*.exe
+*.AppImage
+
+# Env / secrets (each workspace keeps its own .env.example — real .env
+# files are never committed)
+.env
+.env.local
+
+# SQLite (dev database lives inside backend/, see backend/.gitignore)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Logs
+npm-debug.log*

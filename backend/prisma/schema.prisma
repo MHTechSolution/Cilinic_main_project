@@ -1,0 +1,175 @@
+// Clinic Medicine Inventory Management System
+// Offline, single-machine database. Engine: SQLite via better-sqlite3 driver adapter.
+//
+// NOTE ON FUTURE PORTABILITY:
+// Every query in this codebase goes through the repository layer
+// (src/repositories/*) using Prisma Client only — no raw SQLite-specific
+// SQL is used anywhere in business logic. To migrate to PostgreSQL later:
+//   1. Change `provider` below to "postgresql"
+//   2. Change DATABASE_URL to a Postgres connection string
+//   3. Remove the driverAdapters usage in src/database/prisma.ts
+//      (Postgres does not need the better-sqlite3 adapter)
+//   4. Re-run `prisma migrate dev`
+// No repository/service/controller code needs to change.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Clinic Manager (application users who can log in)
+// ---------------------------------------------------------------------------
+model ClinicManager {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("manager") // manager | admin
+  isActive     Boolean  @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("clinic_managers")
+}
+
+// ---------------------------------------------------------------------------
+// Medicine Categories
+// ---------------------------------------------------------------------------
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  medicines Medicine[]
+
+  @@map("categories")
+}
+
+// ---------------------------------------------------------------------------
+// Suppliers
+// ---------------------------------------------------------------------------
+model Supplier {
+  id           String   @id @default(cuid())
+  supplierName String
+  company      String?
+  phone        String?
+  email        String?
+  address      String?
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  medicines Medicine[]
+
+  @@map("suppliers")
+}
+
+// ---------------------------------------------------------------------------
+// Medicines
+// ---------------------------------------------------------------------------
+model Medicine {
+  id                String    @id @default(cuid())
+  medicineCode       String    @unique // auto-generated: MED-000001, MED-000002, ...
+  medicineName       String
+  genericName        String?
+  brandName          String?
+  manufacturer       String?
+  company            String?
+
+  categoryId         String?
+  category           Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  supplierId         String?
+  supplier           Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+
+  batchNumber        String?
+  manufacturingDate  DateTime?
+  expiryDate         DateTime
+
+  purchasePrice      Float     @default(0)
+  sellingPrice       Float     @default(0)
+
+  stockQuantity      Int       @default(0)
+  minimumStock       Int       @default(0)
+
+  unit               String?
+  storageLocation    String?
+  barcode            String?
+  description        String?
+  imagePath          String?
+
+  status             String    @default("active") // active | archived
+
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  stockHistory StockHistory[]
+
+  @@index([status])
+  @@index([categoryId])
+  @@index([supplierId])
+  @@index([expiryDate])
+  @@map("medicines")
+}
+
+// ---------------------------------------------------------------------------
+// Stock History (every stock in/out is recorded here)
+// ---------------------------------------------------------------------------
+model StockHistory {
+  id         String   @id @default(cuid())
+  medicineId String
+  medicine   Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+
+  changeType String // "increase" | "decrease"
+  quantity   Int    // signed delta applied (+/-)
+  reason     String // Purchased | Sold | Expired | Damaged | Correction | Other
+  note       String?
+
+  createdAt  DateTime @default(now())
+
+  @@index([medicineId])
+  @@map("stock_history")
+}
+
+// ---------------------------------------------------------------------------
+// Audit Logs (every create/update/delete/login action is recorded here)
+// ---------------------------------------------------------------------------
+model AuditLog {
+  id        String   @id @default(cuid())
+  user      String // actor name/email
+  action    String // create | update | archive | restore | delete | stock_adjust | login | logout
+  entity    String // medicine | category | supplier | settings | auth
+  entityId  String
+  details   String? // JSON-stringified extra context
+  createdAt DateTime @default(now())
+
+  @@index([entity])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ---------------------------------------------------------------------------
+// Settings (single row — clinic-wide configuration)
+// ---------------------------------------------------------------------------
+model Settings {
+  id          String   @id @default("default")
+  clinicName  String   @default("My Clinic")
+  managerName String   @default("Clinic Manager")
+  phone       String   @default("")
+  email       String   @default("")
+  address     String   @default("")
+  logoPath    String?
+  theme       String   @default("system") // light | dark | system
+  language    String   @default("English")
+  updatedAt   DateTime @updatedAt
+
+  @@map("settings")
+}

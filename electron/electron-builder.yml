@@ -1,0 +1,65 @@
+# electron-builder configuration.
+#
+# Packages three things into the installer:
+#   1. This Electron shell (main.js, preload.js, first-run-setup.js)
+#   2. The backend's compiled output + runtime deps + Prisma migrations,
+#      at resources/backend (main.js spawns resources/backend/dist/server.js)
+#   3. The frontend's Electron build (a local node-server + static assets,
+#      see frontend/vite.config.ts's ELECTRON_TARGET branch), at
+#      resources/frontend (main.js spawns resources/frontend/server/index.mjs)
+#
+# `npm run electron:build` (root) runs the backend + Electron-target frontend
+# builds before this, so both extraResources sources below exist.
+
+appId: com.clinic.medicine-inventory
+productName: Clinic Medicine Inventory
+directories:
+  output: ../release
+  buildResources: build
+
+# Only the Electron shell itself — the backend and frontend are bundled
+# separately below via extraResources (they're spawned as local child
+# processes, not loaded as part of this app's own asar archive).
+files:
+  - main.js
+  - preload.js
+  - first-run-setup.js
+  - package.json
+
+extraResources:
+  # A standalone, non-hoisted copy of the backend (dist + prisma +
+  # its OWN node_modules) assembled by `npm run electron:prepare-backend`
+  # (scripts/prepare-backend-deploy.js) — see that script's header comment
+  # for why this can't just point at ../backend/node_modules directly (npm
+  # workspace hoisting).
+  # - from: .backend-deploy
+  - from: electron/.backend-deploy
+    to: backend
+  - from: ../frontend/.output-electron/server
+    to: frontend/server
+  - from: ../frontend/.output-electron/public
+    to: frontend/public
+
+# Rebuilds better-sqlite3 / bcrypt (native modules, in resources/backend's
+# copy of node_modules only) for Electron's Node ABI — see hooks/afterPack.js
+# for why this is required.
+# afterPack: ./hooks/afterPack.js
+afterPack: electron/hooks/afterPack.js
+
+win:
+  target: nsis
+  artifactName: "${productName}-Setup-${version}.${ext}"
+mac:
+  target: dmg
+linux:
+  target: AppImage
+
+nsis:
+  # "Double-click, install, run — nothing else": no wizard pages, no admin
+  # elevation required (installs to the current user's profile).
+  oneClick: true
+  perMachine: false
+  allowToChangeInstallationDirectory: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: "Clinic Medicine Inventory"

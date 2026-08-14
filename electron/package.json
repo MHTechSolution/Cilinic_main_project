@@ -1,0 +1,15 @@
+{
+  "name": "clinic-management-electron",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Electron desktop shell for the Clinic Medicine Inventory System. Wraps the existing frontend + backend for offline desktop packaging — no application logic lives here.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^3.6.1",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  }
+}
